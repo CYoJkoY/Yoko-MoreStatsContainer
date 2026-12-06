@@ -8,6 +8,8 @@ var secondary_stats_groups: Array = []
 var _stats_carousel: Container = null
 var _primary_padding: Array = []
 var _secondary_padding: Array = []
+var _moresc_hovered_stat: Control = null
+var _moresc_hovered_player_index: int = -1
 
 # ══════════════════════════════════════════ Extension ══════════════════════════════════════════ #
 func _ready() -> void:
@@ -16,6 +18,9 @@ func _ready() -> void:
     _moresc_connect_carousel()
     _moresc_lock_stats_height()
     set_process_input(false)
+
+func _gui_input(event: InputEvent) -> void:
+    moresc_scroll_pages(event)
 
 func update_tab(tab: int) -> void:
     .update_tab(tab)
@@ -27,11 +32,39 @@ func update_player_stats(index: int) -> void:
     _moresc_ensure_stats_carousel()
     _stats_carousel.player_index = index
 
+func on_stat_hovered(stat_button, stat_title, stat_value, player_index) -> void:
+    _moresc_hovered_stat = stat_button
+    _moresc_hovered_player_index = player_index
+    .on_stat_hovered(stat_button, stat_title, stat_value, player_index)
+
+func on_stat_unhovered(player_index) -> void:
+    if _moresc_hovered_player_index == player_index:
+        _moresc_hovered_stat = null
+        _moresc_hovered_player_index = -1
+    .on_stat_unhovered(player_index)
+
 func _notification(what):
     if what == NOTIFICATION_VISIBILITY_CHANGED:
         call_deferred("set_process_input", false)
 
 # ══════════════════════════════════════════ Custom ══════════════════════════════════════════ #
+func moresc_scroll_pages(event: InputEvent) -> void:
+    if not event is InputEventMouseButton or not event.pressed:
+        return
+    if _stats_carousel == null or not _stats_carousel.active or not is_visible_in_tree():
+        return
+    if not Rect2(Vector2.ZERO, rect_size).has_point(event.position):
+        return
+
+    var direction: int = 0
+    if event.button_index == BUTTON_WHEEL_UP:
+        direction = -1
+    elif event.button_index == BUTTON_WHEEL_DOWN:
+        direction = 1
+    if direction != 0:
+        accept_event()
+        _stats_carousel._request_step(direction)
+
 func _moresc_ensure_stats_carousel() -> void:
     if _stats_carousel != null:
         return
@@ -117,6 +150,13 @@ func msc_set_nodes_visible(nodes: Array, visible: bool):
     for n in nodes:
         n.visible = visible
 
+func msc_clear_hidden_stat_hover() -> void:
+    if not is_instance_valid(_moresc_hovered_stat) or _moresc_hovered_stat.is_visible_in_tree():
+        return
+
+    _moresc_hovered_stat.remove_stylebox_override("panel")
+    on_stat_unhovered(_moresc_hovered_player_index)
+
 func msc_get_current_groups() -> Array:
     return _moresc_groups_for_tab(focused_tab)
 
@@ -144,6 +184,7 @@ func msc_apply_current_page_visibility() -> void:
     var all_stats: Array = primary_stats + secondary_stats + _primary_padding + _secondary_padding
     msc_set_nodes_visible(all_stats, false)
     msc_set_nodes_visible(groups[page], true)
+    msc_clear_hidden_stat_hover()
     _moresc_update_sequence_edges(page)
 
     var found_first: bool = false
