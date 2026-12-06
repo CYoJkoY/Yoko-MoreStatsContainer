@@ -1,7 +1,7 @@
 {
   "name": "MoreStatsContainer",
   "namespace": "Yoko",
-  "version_number": "1.2.2",
+  "version_number": "1.3.0",
   "description": "Adds paginated primary and secondary stat pages to Brotato's stats container with controller-friendly carousel navigation.",
   "website_url": "",
   "dependencies": [],
